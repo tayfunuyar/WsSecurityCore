@@ -1,4 +1,5 @@
 using System.Net;
+using System.Xml;
 using Moq;
 using Moq.Protected;
 using WsSecurityCore.Configuration;
@@ -128,5 +129,67 @@ public class SoapServiceTests
 
         Assert.False(result.Result);
         Assert.Contains(Constants.ParametersMissing, result.Message);
+    }
+
+    [Fact]
+    public async Task SendSoapRequestAsync_XmlMetacharacters_AreEncodedAsText()
+    {
+        var request = new WsSoapRequest
+        {
+            EndpointUrl = "https://example.com/soap",
+            ActionName = "TestAction",
+            ActionUrl = "http://example.com/TestAction",
+            Username = "user<&\"'",
+            Password = "pass<&\"'",
+            Parameters = new Dictionary<string, object> { { "customer", "A&B <trusted>" } }
+        };
+
+        string? capturedContent = null;
+        _mockHttpMessageHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync", ItExpr.IsAny<HttpRequestMessage>(),
+                ItExpr.IsAny<CancellationToken>())
+            .Callback<HttpRequestMessage, CancellationToken>(async (message, _) =>
+            {
+                capturedContent = await message.Content!.ReadAsStringAsync();
+            })
+            .ReturnsAsync(new HttpResponseMessage
+            {
+                StatusCode = HttpStatusCode.OK,
+                Content = new StringContent("<Envelope />")
+            });
+
+        var result = await _soapService.SendSoapRequestAsync(request);
+
+        Assert.True(result.Result);
+        Assert.NotNull(capturedContent);
+        var document = new XmlDocument();
+        document.LoadXml(capturedContent!);
+        Assert.Contains("<o:Username>user&lt;&amp;&quot;&apos;</o:Username>", capturedContent);
+        Assert.Contains("<o:Password Type=", capturedContent);
+        Assert.Contains(">pass&lt;&amp;&quot;&apos;</o:Password>", capturedContent);
+        Assert.Contains("<customer>A&amp;B &lt;trusted&gt;</customer>", capturedContent);
+    }
+
+    [Theory]
+    [InlineData("invalid action", "parameter")]
+    [InlineData("TestAction", "invalid parameter")]
+    public async Task SendSoapRequestAsync_InvalidXmlElementName_ThrowsValidationException(
+        string actionName,
+        string parameterName)
+    {
+        var request = new WsSoapRequest
+        {
+            EndpointUrl = "https://example.com/soap",
+            ActionName = actionName,
+            ActionUrl = "http://example.com/TestAction",
+            Username = "testuser",
+            Password = "testpass",
+            Parameters = new Dictionary<string, object> { { parameterName, "value" } }
+        };
+
+        var exception = await Assert.ThrowsAsync<WsSecurityCore.Exceptions.WsSoapValidationException>(
+            () => _soapService.SendSoapRequestAsync(request));
+
+        Assert.Contains("valid XML element name", exception.Message);
     }
 }
