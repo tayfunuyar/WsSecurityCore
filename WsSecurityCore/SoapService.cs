@@ -8,6 +8,8 @@ using WsSecurityCore.Exceptions;
 using WsSecurityCore.Logging;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Globalization;
+using System.Security;
 using WsSecurityCore.Security;
 
 namespace WsSecurityCore
@@ -306,7 +308,8 @@ namespace WsSecurityCore
             builder.AppendLine("</s:Envelope>");
 
             string paramsJoin = string.Join(string.Empty,
-                request.Parameters.Select(kv => $"<{kv.Key}>{kv.Value}</{kv.Key}>"));
+                request.Parameters.Select(kv =>
+                    $"<{kv.Key}>{EscapeXmlText(Convert.ToString(kv.Value, CultureInfo.InvariantCulture))}</{kv.Key}>"));
 
             return string.Format(builder.ToString(), request.ActionName, paramsJoin);
         }
@@ -314,7 +317,7 @@ namespace WsSecurityCore
         private void AddUsernameToken(StringBuilder builder, WsSoapRequest request, string certId)
         {
             builder.AppendLine($@"<o:UsernameToken u:Id=""{certId}"">");
-            builder.AppendLine($@"<o:Username>{request.Username}</o:Username>");
+            builder.AppendLine($@"<o:Username>{EscapeXmlText(request.Username)}</o:Username>");
 
             if (request.SecurityOptions.IncludeNonce)
             {
@@ -331,7 +334,7 @@ namespace WsSecurityCore
 
 
             builder.AppendLine(
-                $@"<o:Password Type=""http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordText"">{request.Password}</o:Password>");
+                $@"<o:Password Type=""http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordText"">{EscapeXmlText(request.Password)}</o:Password>");
             builder.AppendLine("</o:UsernameToken>");
         }
 
@@ -384,6 +387,29 @@ namespace WsSecurityCore
 
             if (!Uri.TryCreate(request.EndpointUrl, UriKind.Absolute, out _))
                 throw new WsSoapValidationException(Constants.InvalidSoapUrl, "EndpointUrl");
+
+            ValidateXmlElementName(request.ActionName, "ActionName");
+
+            foreach (string parameterName in request.Parameters.Keys)
+            {
+                ValidateXmlElementName(parameterName, "Parameters");
+            }
+        }
+
+        private static string EscapeXmlText(string? value) => SecurityElement.Escape(value) ?? string.Empty;
+
+        private static void ValidateXmlElementName(string name, string parameterName)
+        {
+            try
+            {
+                XmlConvert.VerifyNCName(name);
+            }
+            catch (XmlException)
+            {
+                throw new WsSoapValidationException(
+                    $"{parameterName} must be a valid XML element name: '{name}'",
+                    parameterName);
+            }
         }
     }
 }
