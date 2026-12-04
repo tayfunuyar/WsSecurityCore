@@ -1,5 +1,13 @@
 # WsSecurityCore
-WS-Security SOAP Request library for .NET 8
+
+[![Build](https://github.com/tayfunuyar/WsSecurityCore/actions/workflows/dotnet.yml/badge.svg)](https://github.com/tayfunuyar/WsSecurityCore/actions/workflows/dotnet.yml)
+[![NuGet](https://img.shields.io/nuget/v/WsSecurityCore.svg)](https://www.nuget.org/packages/WsSecurityCore/)
+[![NuGet downloads](https://img.shields.io/nuget/dt/WsSecurityCore.svg)](https://www.nuget.org/packages/WsSecurityCore/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
+WS-Security SOAP client library for .NET 8. It helps modern .NET applications integrate with SOAP services that require UsernameToken, timestamps, X.509 certificates, XML signatures, or SAML tokens.
+
+WsSecurityCore is intended for interoperability with existing enterprise and public-sector SOAP services. It is independently maintained and is not affiliated with OASIS or Microsoft.
 
 ## Installation
 
@@ -102,6 +110,15 @@ public class YourClass
 - Built with .NET 8 best practices and modern C# features
 - Easily integrates with dependency injection
 - Configurable timeout and retry policies
+- XML-safe encoding of credentials and parameter values
+- Validation of action and parameter XML element names before transmission
+
+## Compatibility and security notes
+
+- `ActionName` and every `Parameters` key must be a valid XML non-colonized name.
+- Parameter values, usernames, and passwords are encoded as XML text. Pass structured XML only through APIs explicitly documented as raw XML, such as `SecurityOptions.SamlToken`.
+- Never commit production credentials or certificate passwords. Prefer a secret manager and short-lived credentials.
+- See [SECURITY.md](SECURITY.md) for private vulnerability reporting.
 
 ## Custom Logging
 
@@ -143,11 +160,14 @@ public class YourCustomLogger : IWsLogger
 services.AddWsSoapLogger<YourCustomLogger>();
 ```
 
-## Nuget Package
-https://www.nuget.org/packages/WsSecurityCore/
+## NuGet package
+
+[nuget.org/packages/WsSecurityCore](https://www.nuget.org/packages/WsSecurityCore/)
 
 ## Issues and Questions
 If you have any questions or issues, please open an issue on GitHub.
+
+For code contributions, see [CONTRIBUTING.md](CONTRIBUTING.md). Release history is maintained in [CHANGELOG.md](CHANGELOG.md).
 
 ## Advanced WS-Security Features
 
@@ -243,3 +263,7 @@ var request = new WsSoapRequest
     }
 };
 ```
+
+## License
+
+WsSecurityCore is available under the [MIT License](LICENSE).
